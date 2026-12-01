@@ -6,5 +6,6 @@
     "name": "Dietrich Gebert",
     "url": "https://github.com/DietrichGebert"
   },
+  "license": "MIT",
   "hooks": "./hooks/claude-codex-hooks.json"
 }
