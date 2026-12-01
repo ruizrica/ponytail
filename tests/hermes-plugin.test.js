@@ -80,14 +80,20 @@ mod.register(ctx)
 print(json.dumps({'skills': ctx.skills, 'hooks': ctx.hooks, 'commands': ctx.commands}, sort_keys=True))
 `);
   const data = JSON.parse(output);
-  assert.deepEqual(data.skills.map(([name]) => name).sort(), [
-    'ponytail',
-    'ponytail-audit',
-    'ponytail-debt',
-    'ponytail-gain',
-    'ponytail-help',
-    'ponytail-review',
-  ]);
+  // Derived from skills/, not a literal list. A literal here duplicates the
+  // filesystem and, worse, answers a different question than the test's name:
+  // it pins "these six" rather than "everything shipped", so it would keep
+  // passing after a future registration change that silently skipped one of
+  // them. Same lesson as the OpenClaw generator: derive from the tree.
+  const skillDirs = fs.readdirSync(path.join(root, 'skills'))
+    .filter((name) => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md')))
+    .sort();
+  assert.ok(skillDirs.length > 0, 'no shipped skills found');
+  assert.deepEqual(
+    data.skills.map(([name]) => name).sort(),
+    skillDirs,
+    'Hermes must register every shipped skill',
+  );
   assert.ok(data.skills.every(([, skillPath]) => skillPath.endsWith('/SKILL.md')));
   assert.ok(data.hooks.includes('pre_llm_call'));
   assert.ok(data.commands.includes('ponytail'));
