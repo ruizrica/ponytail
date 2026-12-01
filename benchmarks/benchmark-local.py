@@ -39,11 +39,19 @@ def load_arms():
 
 def count_loc(text):
     """Non-blank, non-comment lines of code: fenced blocks, or the whole
-    response when the model emitted bare code with no fence."""
-    blocks = re.findall(r"```[a-zA-Z0-9_+\-]*\n([\s\S]*?)```", text)
-    lines = ("\n".join(blocks) if blocks else text).splitlines()
+    response when the model emitted bare code with no fence.
+
+    Must stay identical to benchmarks/loc.js, which defines the same metric for
+    the promptfoo runs — otherwise the local-model numbers and the published
+    numbers are not measuring the same thing. Two divergences were live:
+    a block comment whose continuation line does not start with '*' was counted
+    as code, and a CRLF fence was not recognised at all (so the whole response,
+    fences included, got counted).
+    """
+    blocks = re.findall(r"```[a-zA-Z0-9_+\-]*\r?\n([\s\S]*?)```", text)
+    code = re.sub(r"/\*[\s\S]*?\*/", "", "\n".join(blocks) if blocks else text)
     return sum(
-        1 for l in lines
+        1 for l in code.split("\n")
         if l.strip()
         and not l.strip().startswith("//")
         and not l.strip().startswith("#")
