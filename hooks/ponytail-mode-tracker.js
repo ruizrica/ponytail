@@ -48,9 +48,13 @@ function finish() {
 
       let mode = null;
       let isReportOnly = false;
+      // review is a slash-command scope, not a level (#377). It is emitted for
+      // this turn only and never persisted — see the branch below.
+      let sessionOnly = false;
 
       if (cmd === '/ponytail-review' || cmd === '/ponytail:ponytail-review') {
         mode = 'review';
+        sessionOnly = true;
       } else if (cmd === '/ponytail' || cmd === '/ponytail:ponytail') {
         // `/ponytail default <mode>` persists the default to config (survives
         // restarts). Plain switches stay session-scoped ("sticks until session
@@ -72,7 +76,16 @@ function finish() {
           isReportOnly = true;
           mode = readMode() || getDefaultMode();
         } else {
-          mode = getDefaultMode();
+          // Unknown argument: report and leave the level alone. Writing the
+          // default here silently changed the user's level on a typo and
+          // announced a mode change; the pi extension returns "invalid" for
+          // the same input. mode stays null, so no switch fires (and Qoder
+          // still gets its ruleset below).
+          writeHookOutput(
+            'UserPromptSubmit',
+            readMode() || getDefaultMode(),
+            'PONYTAIL: unknown mode "' + arg + '". Valid levels: off, lite, full, ultra. Level unchanged.',
+          );
         }
       }
 
@@ -81,6 +94,16 @@ function finish() {
           'UserPromptSubmit',
           mode,
           'PONYTAIL MODE ACTIVE — level: ' + mode,
+        );
+      } else if (sessionOnly) {
+        // Emit this turn only; never persist. Writing "review" to the flag made
+        // every later turn — and every subagent, and Qoder, which has no
+        // SessionStart to reset it — receive only the pointer line instead of
+        // the ruleset. The slash command loads the review skill body itself.
+        writeHookOutput(
+          'UserPromptSubmit',
+          readMode() || getDefaultMode(),
+          'PONYTAIL REVIEW — task-scoped; the active level is unchanged.',
         );
       } else if (mode && mode !== 'off') {
         setMode(mode);

@@ -494,3 +494,39 @@ try {
 }
 
 console.log('hook compatibility checks passed');
+
+// --- Task-scoped review and unknown-argument handling (#377 parity) ---
+
+const revScopeHome = path.join(temp, 'scope-home');
+const revScopeClaude = path.join(revScopeHome, '.claude');
+fs.mkdirSync(revScopeClaude, { recursive: true });
+const revScopeFlag = path.join(revScopeClaude, '.ponytail-active');
+fs.writeFileSync(revScopeFlag, 'ultra');
+const revScopeEnv = { HOME: revScopeHome, USERPROFILE: revScopeHome, CLAUDE_CONFIG_DIR: revScopeClaude };
+
+// /ponytail-review is task-scoped: the slash command loads the review skill, and
+// persisting "review" to the flag made every later turn (and every subagent, and
+// Qoder, which has no SessionStart to reset it) receive only the pointer line
+// instead of the ruleset.
+let revScopeResult = run('ponytail-mode-tracker.js', revScopeEnv, JSON.stringify({ prompt: '/ponytail-review' }));
+assert.equal(revScopeResult.status, 0, revScopeResult.stderr);
+assert.equal(
+  fs.readFileSync(revScopeFlag, 'utf8'),
+  'ultra',
+  'review must never be persisted to the mode flag (#377)',
+);
+assert.match(revScopeResult.stdout, /task-scoped/, 'review must report that the level is unchanged');
+
+// A typo'd level must report, not silently reset the level to the default.
+revScopeResult = run('ponytail-mode-tracker.js', revScopeEnv, JSON.stringify({ prompt: '/ponytail banana' }));
+assert.equal(revScopeResult.status, 0, revScopeResult.stderr);
+assert.equal(
+  fs.readFileSync(revScopeFlag, 'utf8'),
+  'ultra',
+  'an unknown mode must leave the active level untouched',
+);
+assert.match(revScopeResult.stdout, /unknown mode/, 'an unknown mode must be reported');
+
+// A real switch still works and still persists.
+revScopeResult = run('ponytail-mode-tracker.js', revScopeEnv, JSON.stringify({ prompt: '/ponytail lite' }));
+assert.equal(fs.readFileSync(revScopeFlag, 'utf8'), 'lite', 'a valid switch must still persist');
