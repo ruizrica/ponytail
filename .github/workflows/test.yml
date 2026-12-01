@@ -46,5 +46,12 @@ jobs:
       - name: Verify agentic instruments (no API)
         run: python3 benchmarks/agentic/run.py --selftest
 
+      # complete.py is the counterweight to the LOC metric: an LLM judge scores how
+      # fully each submission implements its task, so an arm cannot win on fewer lines
+      # by writing a stub. Its --selftest-offline proves the GATE still flags a stub
+      # that out-scores a complete reference. No API, no key, and nothing ran it.
+      - name: Verify completeness gate logic (no API)
+        run: python3 benchmarks/agentic/complete.py --selftest-offline
+
       - name: Run tests
         run: npm test

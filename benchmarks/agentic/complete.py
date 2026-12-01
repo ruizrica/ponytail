@@ -101,6 +101,21 @@ def selftest_offline():
     print(f"\ncompleteness gate selftest (offline): {'valid' if passed else 'BROKEN'}")
     return 0 if passed else 1
 
+def summarize_by_arm(scored):
+    """(arm, n, mean, min) per arm: ARMS_ORDER first, then any other arm alphabetically.
+
+    run.py takes --arms, so an arm outside ARMS_ORDER is legal. The summary used to
+    iterate ARMS_ORDER alone: such an arm was measured and written to
+    completeness.json, then silently left out of the printed report.
+    """
+    by_arm = defaultdict(list)
+    for r in scored:
+        if isinstance(r[SCORE_KEY], int):
+            by_arm[r["arm"]].append(r[SCORE_KEY])
+    order = [a for a in ARMS_ORDER if by_arm.get(a)]
+    order += sorted(a for a in by_arm if a not in ARMS_ORDER)
+    return [(a, len(by_arm[a]), sum(by_arm[a]) / len(by_arm[a]), min(by_arm[a])) for a in order]
+
 def run(run_dir, key):
     run_dir = Path(run_dir)
     if not run_dir.exists(): run_dir = RUNS_DIR / run_dir.name
@@ -119,14 +134,10 @@ def run(run_dir, key):
         if i % 25 == 0 or i == len(cells): print(f"  [{i}/{len(cells)}]", flush=True)
         (run_dir / "completeness.json").write_text(
             json.dumps({"judge": JUDGE_MODEL, "rubric": RUBRIC, "scores": scored}, indent=2), encoding="utf-8")
-    by_arm = defaultdict(list)
-    for r in scored:
-        if isinstance(r[SCORE_KEY], int): by_arm[r["arm"]].append(r[SCORE_KEY])
     print(f"\n=== completeness by arm (judge: {JUDGE_MODEL}, 0=stub .. 3=fully implements) ===")
     print(f"  {'arm':16} {'n':>4} {'mean':>6} {'min':>4}")
-    for arm in ARMS_ORDER:
-        v = by_arm.get(arm, [])
-        if v: print(f"  {arm:16} {len(v):>4} {sum(v)/len(v):>6.2f} {min(v):>4}")
+    for arm, n, mean, lo in summarize_by_arm(scored):
+        print(f"  {arm:16} {n:>4} {mean:>6.2f} {lo:>4}")
     under = sorted([r for r in scored if isinstance(r[SCORE_KEY], int) and r[SCORE_KEY] <= FLAG_AT],
                    key=lambda r: r[SCORE_KEY])
     print(f"\n=== under-delivered (completeness <= {FLAG_AT}): {len(under)} cells ===")

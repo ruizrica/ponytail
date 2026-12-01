@@ -45,3 +45,15 @@ test('CI runs the agentic instrument self-test', () => {
     'instruments must be verified before the suite',
   );
 });
+
+test('CI runs the completeness gate offline selftest', () => {
+  // complete.py is what stops "you wrote less because you did less" from winning the
+  // LOC metric. Its gate-logic selftest needs no API and nothing executed it.
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'test.yml'), 'utf8');
+  assert.match(workflow, /benchmarks\/agentic\/complete\.py --selftest-offline/,
+    'completeness gate selftest must run in CI');
+  assert.ok(
+    workflow.indexOf('complete.py --selftest-offline') < workflow.indexOf('npm test'),
+    'gate logic must be verified before the suite',
+  );
+});
