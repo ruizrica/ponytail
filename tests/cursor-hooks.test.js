@@ -353,3 +353,33 @@ test('install stays idempotent and preserves other hooks', () => {
   assert.equal(ponytail.length, 1, 'repeated installs must not duplicate ponytail entries');
   assert.ok(config.hooks.sessionStart.some((e) => e.command === './hooks/mine.sh'), 'user hooks must survive');
 });
+
+test('install refuses a wrong-shaped hooks value instead of discarding it', () => {
+  // readConfig used to replace a non-object `hooks` with {} silently, so a user
+  // value was thrown away and ponytail's entries written over it, exit 0.
+  const home = path.join(temp, 'badshape-home');
+  const dir = path.join(home, '.cursor');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'hooks.json');
+  const original = JSON.stringify({ version: 1, hooks: 'oops-user-data' });
+  fs.writeFileSync(file, original);
+
+  const res = cli(['install'], { HOME: home, USERPROFILE: home });
+  assert.notEqual(res.status, 0, 'install must refuse a wrong-shaped hooks value');
+  assert.match(res.stderr, /hooks is not an object/);
+  assert.equal(fs.readFileSync(file, 'utf8'), original, 'the file must be left untouched');
+});
+
+test('uninstall stays lenient so an already-broken file can still be cleaned up', () => {
+  // The strictness above is install-only on purpose: refusing here would leave
+  // users unable to remove ponytail from a file that is already malformed.
+  const home = path.join(temp, 'lenient-home');
+  const dir = path.join(home, '.cursor');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'hooks.json');
+  fs.writeFileSync(file, JSON.stringify({ version: 1, hooks: 'oops-user-data' }));
+
+  const res = cli(['uninstall'], { HOME: home, USERPROFILE: home });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /No ponytail hooks/);
+});

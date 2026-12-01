@@ -29,15 +29,35 @@ function hooksPath(scope) {
 
 // Missing file → empty config. Malformed JSON throws a SyntaxError so the
 // caller can refuse to touch the file rather than overwrite it.
-function readConfig(file) {
+//
+// strict: refuse a wrong-shaped structure instead of quietly replacing it.
+// install passes strict — silently replacing a user's `hooks` value (a string,
+// an array) discarded their data with no warning. uninstall stays lenient on
+// purpose: it must still clean up a file that is already broken.
+function readConfig(file, { strict = false } = {}) {
   let config = {};
   try {
     config = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
   }
-  if (!config || typeof config !== 'object' || Array.isArray(config)) config = {};
-  if (!config.hooks || typeof config.hooks !== 'object' || Array.isArray(config.hooks)) config.hooks = {};
+
+  const isMap = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+  if (!isMap(config)) {
+    if (strict) {
+      throw new TypeError(file + ': top-level JSON is not an object; nothing was changed, fix it by hand');
+    }
+    config = {};
+  }
+  if (config.hooks === undefined) {
+    config.hooks = {};
+  } else if (!isMap(config.hooks)) {
+    if (strict) {
+      throw new TypeError(file + ': hooks is not an object; nothing was changed, fix it by hand');
+    }
+    config.hooks = {};
+  }
   return config;
 }
 
@@ -75,7 +95,7 @@ function stripPonytail(config) {
 
 function install(scope) {
   const file = hooksPath(scope);
-  const config = readConfig(file);
+  const config = readConfig(file, { strict: true });
   if (config.version === undefined) config.version = 1;
   // Re-running replaces stale ponytail entries instead of duplicating them.
   stripPonytail(config);
