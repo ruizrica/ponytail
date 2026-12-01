@@ -75,4 +75,17 @@ if (require.main === module) {
     fs.writeFileSync(p, render(name));
     console.log('wrote', path.relative(ROOT, p).replace(/\\/g, '/'));
   }
+
+  // Regenerating must also REMOVE output for skills that no longer exist. A
+  // renamed skill otherwise leaves its old directory behind: verified by renaming
+  // skills/ponytail-debt and regenerating, which left .openclaw/skills/ponytail-debt
+  // in place. publish-openclaw-skills.js publishes every directory it finds, so the
+  // dead skill would be pushed to ClawHub on the next release and stay there. Only
+  // writes and removals under this one output dir are involved.
+  const outDir = path.join(ROOT, '.openclaw', 'skills');
+  for (const entry of fs.readdirSync(outDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || NAMES.includes(entry.name)) continue;
+    fs.rmSync(path.join(outDir, entry.name), { recursive: true, force: true });
+    console.log('removed stale', path.posix.join('.openclaw/skills', entry.name));
+  }
 }
