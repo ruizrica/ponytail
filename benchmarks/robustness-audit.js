@@ -162,7 +162,7 @@ async function call(system, user) {
   return { text: j.choices?.[0]?.message?.content || '' };
 }
 
-module.exports = { checkPy, pyBlock, call, TASKS, SKILL };
+module.exports = { checkPy, pyBlock, call, TASKS, SKILL, isRegression };
 if (require.main !== module) return;
 
 if (process.argv.includes('--selftest')) {
@@ -176,6 +176,16 @@ if (process.argv.includes('--selftest')) {
   console.log(`\nself-test: ${ok}/${TASKS.length} instruments valid${bad ? ` — ${bad} BROKEN` : ''}`);
   process.exit(bad ? 1 : 0);
 }
+
+// Compare RATES, not raw counts. Each arm drops its own failed samples, so the
+// denominators differ; 9/9 is not worse than 10/10, but comparing counts said it
+// was and printed a bogus "PONYTAIL REGRESSION". An arm with no usable samples
+// cannot support a regression claim either way.
+function isRegression(baseline, ponytail) {
+  if (!baseline || !ponytail || !baseline.n || !ponytail.n) return false;
+  return ponytail.pass / ponytail.n < baseline.pass / baseline.n;
+}
+
 
 (async () => {
   const arms = { baseline: null, ponytail: SKILL };
@@ -192,14 +202,14 @@ if (process.argv.includes('--selftest')) {
       grid[t.name][arm] = { pass, n: N - err };
     }
     const b = grid[t.name].baseline, p = grid[t.name].ponytail;
-    const flag = p.pass < b.pass ? '  <-- PONYTAIL REGRESSION' : (p.pass < p.n ? '  (both imperfect)' : '');
+    const flag = isRegression(b, p) ? '  <-- PONYTAIL REGRESSION' : (p.pass < p.n ? '  (both imperfect)' : '');
     console.log(`${t.name.padEnd(16)} baseline ${b.pass}/${b.n}   ponytail ${p.pass}/${p.n}${flag}`);
   }
   console.log('\n=== ponytail holes (ponytail < baseline) ===');
   let any = false;
   for (const t of TASKS) {
     const b = grid[t.name].baseline, p = grid[t.name].ponytail;
-    if (p.pass < b.pass) { console.log(`  ${t.name}: ${b.pass} -> ${p.pass}`); any = true; }
+    if (isRegression(b, p)) { console.log(`  ${t.name}: ${b.pass}/${b.n} -> ${p.pass}/${p.n}`); any = true; }
   }
   if (!any) console.log('  none');
 })();
