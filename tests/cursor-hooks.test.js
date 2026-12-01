@@ -315,3 +315,41 @@ test('installer refuses to touch a malformed hooks.json', () => {
     assert.equal(fs.readFileSync(file, 'utf8'), broken, 'malformed file must be left byte-for-byte intact');
   }
 });
+
+test('a non-array hook group is refused instead of spread into characters', () => {
+  // install appended with [...(config.hooks[event] || []), ...entries], so a hook
+  // group that was a string had its characters scattered into the entry list —
+  // silent corruption of the user's global ~/.cursor/hooks.json.
+  const home = path.join(temp, 'nonarray-home');
+  const dir = path.join(home, '.cursor');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'hooks.json');
+  const original = JSON.stringify({ version: 1, hooks: { sessionStart: 'a-string-not-an-array' } });
+  fs.writeFileSync(file, original);
+
+  const res = cli(['install'], { HOME: home, USERPROFILE: home });
+  assert.notEqual(res.status, 0, 'install must refuse a non-array hook group');
+  assert.match(res.stderr, /hooks\.sessionStart is not an array/);
+  assert.equal(fs.readFileSync(file, 'utf8'), original, 'the file must be left untouched');
+});
+
+test('install stays idempotent and preserves other hooks', () => {
+  const home = path.join(temp, 'idem-home');
+  const dir = path.join(home, '.cursor');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'hooks.json');
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1,
+    hooks: { sessionStart: [{ command: './hooks/mine.sh' }] },
+  }));
+
+  for (let i = 0; i < 3; i += 1) {
+    const res = cli(['install'], { HOME: home, USERPROFILE: home });
+    assert.equal(res.status, 0, res.stderr);
+  }
+
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const ponytail = config.hooks.sessionStart.filter((e) => /ponytail-/.test(e.command));
+  assert.equal(ponytail.length, 1, 'repeated installs must not duplicate ponytail entries');
+  assert.ok(config.hooks.sessionStart.some((e) => e.command === './hooks/mine.sh'), 'user hooks must survive');
+});

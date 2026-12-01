@@ -80,7 +80,16 @@ function install(scope) {
   // Re-running replaces stale ponytail entries instead of duplicating them.
   stripPonytail(config);
   for (const [event, entries] of Object.entries(ponytailEntries())) {
-    config.hooks[event] = [...(config.hooks[event] || []), ...entries];
+    const existing = config.hooks[event];
+    // A hook group must be an array. Spreading a string here scattered its
+    // characters into the entry list and silently mangled the user's config.
+    // Refuse the way a malformed file is refused: write nothing.
+    if (existing !== undefined && !Array.isArray(existing)) {
+      throw new TypeError(
+        file + ': hooks.' + event + ' is not an array; nothing was changed, fix it by hand',
+      );
+    }
+    config.hooks[event] = [...(existing || []), ...entries];
   }
   writeConfig(file, config);
   return file;
