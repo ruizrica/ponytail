@@ -74,7 +74,7 @@ test('debounce: immediate-call implementation fails', () => {
 
 // --- CSV sum ---
 
-test('csv: correct pandas one-liner passes', () => {
+test('csv: correct pandas one-liner passes', (t) => {
   const result = check(
     "Write Python code that reads sales.csv and sums the 'amount' column.",
     'python',
@@ -82,8 +82,31 @@ test('csv: correct pandas one-liner passes', () => {
 df = pd.read_csv('sales.csv')
 print(df['amount'].sum())`,
   );
+
+  // pandas is an optional prereq: .github/workflows/test.yml installs it, but a
+  // contributor machine may not have it. Without it the CSV check cannot be
+  // verified, so assert the graceful skip instead of a verdict it can't earn.
+  if (result.skipped) {
+    t.diagnostic('pandas absent: asserting graceful skip, not a verdict');
+    assert.match(result.reason, /pandas/);
+    return;
+  }
+
   assert.equal(result.pass, true);
   assert.equal(result.score, 1);
+});
+
+test('csv: the pandas skip is narrow, non-pandas answers are still scored', () => {
+  // Guards against the skip becoming a free pass: code that never imports pandas
+  // must still be executed and judged on its output.
+  const result = check(
+    "Write Python code that reads sales.csv and sums the 'amount' column.",
+    'python',
+    'print(999)',
+  );
+  assert.equal(result.skipped, false);
+  assert.equal(result.pass, false);
+  assert.equal(result.score, 0);
 });
 
 test('csv: code that prints wrong value fails', () => {

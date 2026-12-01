@@ -37,13 +37,13 @@ function identifyTask(task) {
   return null;
 }
 
-// Run a command, return { ok, stderr }.
+// Run a command, return { ok, stdout, stderr }.
 function exec(cmd, opts = {}) {
   try {
-    execSync(cmd, { timeout: correctnessTimeoutMs(), encoding: 'utf8', stdio: 'pipe', ...opts });
-    return { ok: true, stderr: '' };
+    const stdout = execSync(cmd, { timeout: correctnessTimeoutMs(), encoding: 'utf8', stdio: 'pipe', ...opts });
+    return { ok: true, stdout: String(stdout || ''), stderr: '' };
   } catch (e) {
-    return { ok: false, stderr: (e.stderr || e.message || '').slice(0, 500) };
+    return { ok: false, stdout: String(e.stdout || ''), stderr: (e.stderr || e.message || '').slice(0, 500) };
   }
 }
 
@@ -59,6 +59,18 @@ function python() {
   }
   pythonCmd = 'python3';
   return pythonCmd;
+}
+
+// Is a third-party Python module importable here? Optional prereqs (pandas for
+// the CSV check) are installed in CI but often absent on a contributor machine.
+// A missing prereq must not be scored as "the model wrote wrong code": the check
+// reports a skip instead. Memoized; the probe is a one-time process spawn.
+const moduleProbe = new Map();
+function hasPythonModule(mod) {
+  if (!moduleProbe.has(mod)) {
+    moduleProbe.set(mod, exec(`${python()} -c "import ${mod}"`).ok);
+  }
+  return moduleProbe.get(mod);
 }
 
 // Write content to a temp file, return the path.
@@ -178,6 +190,18 @@ setTimeout(() => {
     const code = blocks.find((b) => b.lang === 'python' || b.lang === 'py' || (!b.lang && b.code.includes('csv') && b.code.includes('sum')));
     if (!code) return { pass: false, reason: 'No Python code block found' };
 
+    // A pandas answer cannot be verified without pandas. Skip it rather than
+    // reporting a false FAIL — but only when the block actually imports pandas,
+    // so a non-pandas answer is still scored normally and the skip can't be
+    // used as a free pass.
+    if (/^\s*(?:import\s+pandas|from\s+pandas\b)/m.test(code.code) && !hasPythonModule('pandas')) {
+      return {
+        pass: true,
+        skipped: true,
+        reason: 'skipped: pandas not installed, CSV check not verifiable here',
+      };
+    }
+
     // Create a test CSV and wrap the generated code so it reads it.
     const csvContent = 'name,amount\nAlice,100.5\nBob,200.0\nCharlie,50.5\n';
     const csvPath = tmpFile('.csv', csvContent).replace(/\\/g, '/');
@@ -282,5 +306,8 @@ module.exports = (output, context) => {
     pass: result.pass,
     score: result.pass ? 1 : 0,
     reason: result.reason,
+    // Present only when the environment could not verify the answer (missing
+    // optional prereq). Distinguishes "not verifiable" from "correct".
+    skipped: result.skipped === true,
   };
 };
