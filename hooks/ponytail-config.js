@@ -81,11 +81,22 @@ function getClaudeDir() {
 // leaves per-host data dirs to their host's own uninstall command.
 const STATE_FILES = ['.ponytail-active', '.ponytail-statusline-nudged'];
 
+// OpenCode has no flag-file convention of its own, so its plugin keeps the mode
+// beside OpenCode's config. The location lives here so the plugin and the
+// uninstaller cannot disagree: uninstall missed it and leaked the flag.
+function getOpencodeDir() {
+  return path.join(
+    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
+    'opencode',
+  );
+}
+
 function stateDirs() {
   return [
     getClaudeDir(),
     path.join(os.homedir(), '.cursor'),   // Cursor (#817)
     path.join(os.homedir(), '.qoder'),    // Qoder
+    getOpencodeDir(),                     // OpenCode
   ];
 }
 
@@ -174,6 +185,7 @@ module.exports = {
   getConfigDir,
   getConfigPath,
   getClaudeDir,
+  getOpencodeDir,
   STATE_FILES,
   stateDirs,
   getHideStatus,

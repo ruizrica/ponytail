@@ -11,7 +11,6 @@
 
 import { createRequire } from 'module';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -20,15 +19,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The shared instruction builder is CommonJS; bridge to it from this ES module.
 const require = createRequire(import.meta.url);
 const { getPonytailInstructions } = require('../../hooks/ponytail-instructions');
-const { getDefaultMode, normalizePersistedMode } = require('../../hooks/ponytail-config');
+const { getDefaultMode, getOpencodeDir, normalizePersistedMode } = require('../../hooks/ponytail-config');
 const { parseCommandFile } = require('./ponytail-frontmatter.cjs');
 
 // OpenCode has no flag-file convention of its own; keep mode beside its config.
-const statePath = path.join(
-  process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
-  'opencode',
-  '.ponytail-active',
-);
+// The directory comes from the shared config module, so scripts/uninstall.js
+// sweeps it instead of leaking the flag.
+const statePath = path.join(getOpencodeDir(), '.ponytail-active');
 
 function readMode() {
   try {

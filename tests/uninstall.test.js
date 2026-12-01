@@ -65,6 +65,14 @@ fs.writeFileSync(qoderFlagPath, 'full');
 const nudgePath = path.join(claudeDir, '.ponytail-statusline-nudged');
 fs.writeFileSync(nudgePath, '');
 
+// OpenCode keeps its mode beside its own config, not in ~/.claude. The path
+// knowledge used to live only inside the plugin, so uninstall leaked the flag.
+// XDG_CONFIG_HOME is set for this run below, so that is where OpenCode looks.
+const opencodeDir = path.join(temp, 'config-home', 'opencode');
+fs.mkdirSync(opencodeDir, { recursive: true });
+const opencodeFlagPath = path.join(opencodeDir, '.ponytail-active');
+fs.writeFileSync(opencodeFlagPath, 'ultra');
+
 const env = {
   HOME: home,
   USERPROFILE: home,
@@ -78,6 +86,7 @@ assert.equal(fs.existsSync(configPath), false, 'config file must be removed');
 assert.equal(fs.existsSync(cursorFlagPath), false, 'Cursor mode flag must be removed');
 assert.equal(fs.existsSync(qoderFlagPath), false, 'Qoder mode flag must be removed');
 assert.equal(fs.existsSync(nudgePath), false, 'statusline nudge flag must be removed');
+assert.equal(fs.existsSync(opencodeFlagPath), false, 'OpenCode mode flag must be removed');
 assert.deepEqual(
   JSON.parse(fs.readFileSync(cursorHooksPath, 'utf8')),
   { version: 1, hooks: { sessionStart: [{ command: './hooks/mine.sh' }] } },
