@@ -567,3 +567,39 @@ assert.equal(
   'full',
   'review must not be persisted on Qoder either',
 );
+
+// --- Subagent hook: fail open, never silently drop the persona ---
+
+// The SubagentStart hook scopes injection with PONYTAIL_SUBAGENT_MATCHER. Its
+// contract is to skip ONLY on a definite mismatch: a missing or unparseable
+// agent_type, a bad regex, or a stdin error must all still inject, because a
+// dropped persona is invisible until that subagent silently ignores the ruleset.
+const sbHome = path.join(temp, 'subagent-home');
+const sbClaude = path.join(sbHome, '.claude');
+fs.mkdirSync(sbClaude, { recursive: true });
+fs.writeFileSync(path.join(sbClaude, '.ponytail-active'), 'full');
+const sbBase = { HOME: sbHome, USERPROFILE: sbHome, CLAUDE_CONFIG_DIR: sbClaude };
+
+function runSb(matcher, input) {
+  return run('ponytail-subagent.js', { ...sbBase, PONYTAIL_SUBAGENT_MATCHER: matcher }, input);
+}
+
+function expectSbInjects(label, result) {
+  assert.equal(result.status, 0, `${label}: ${result.stderr}`);
+  assert.ok(result.stdout.trim(), `${label} must inject, not drop the persona`);
+  const parsed = JSON.parse(result.stdout); // exactly one JSON object
+  assert.match(JSON.stringify(parsed), /PONYTAIL MODE ACTIVE/, `${label} must carry the ruleset`);
+}
+
+function expectSbSkips(label, result) {
+  assert.equal(result.status, 0, `${label}: ${result.stderr}`);
+  assert.equal(result.stdout.trim(), '', `${label} must inject nothing`);
+}
+
+expectSbInjects('matching agent_type', runSb('explore|general', JSON.stringify({ agent_type: 'general-purpose' })));
+expectSbSkips('definite agent_type mismatch', runSb('explore|general', JSON.stringify({ agent_type: 'unrelated' })));
+expectSbInjects('malformed stdin JSON', runSb('explore|general', 'not json at all'));
+expectSbInjects('empty stdin', runSb('explore|general', ''));
+expectSbInjects('missing agent_type field', runSb('explore|general', JSON.stringify({ other: 1 })));
+expectSbInjects('invalid matcher regex', runSb('[unclosed', JSON.stringify({ agent_type: 'unrelated' })));
+expectSbInjects('no matcher configured', runSb('', ''));

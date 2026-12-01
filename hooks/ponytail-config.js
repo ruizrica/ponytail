@@ -180,7 +180,6 @@ module.exports = {
   getQuietStartup,
   isShellSafe,
   normalizeMode,
-  normalizeConfigMode,
   normalizePersistedMode,
   isDeactivationCommand,
   writeDefaultMode,
