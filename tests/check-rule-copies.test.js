@@ -112,3 +112,53 @@ test('fails when a host copy is missing entirely', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The guard checks the copies it knows about. It cannot see a copy somebody adds
+// for a new host and forgets to register — that copy then drifts forever with
+// nothing comparing it, which is exactly how the generated .openclaw copy went
+// stale (bc64403). This is the missing direction: scan the host directories for
+// anything carrying the ruleset that the registry does not know about.
+test('no ruleset copy exists in a host directory without being registered', () => {
+  const REGISTERED = new Set([
+    'AGENTS.md',
+    'skills/ponytail/SKILL.md',
+    '.cursor/rules/ponytail.mdc',
+    '.windsurf/rules/ponytail.md',
+    '.clinerules/ponytail.md',
+    '.agents/rules/ponytail.md',
+    '.qoder/rules/ponytail.md',
+    '.github/copilot-instructions.md',
+    '.kiro/steering/ponytail.md',
+  ]);
+  const PHRASE = 'lazy senior';
+  const SKIP_DIRS = new Set(['.git', 'node_modules', '.context', '.auto']);
+  const found = [];
+
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(abs);
+      } else if (/\.(md|mdc|txt)$/.test(entry.name)) {
+        let text = '';
+        try { text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+        if (text.includes(PHRASE)) found.push(path.relative(root, abs));
+      }
+    }
+  };
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name.startsWith('.')) walk(path.join(root, entry.name));
+  }
+
+  // .openclaw/skills/ is generated and compared by openclaw-skills.test.js, which
+  // holds it byte-for-byte against skills/, so it needs no entry here.
+  const unregistered = found.filter(
+    (rel) => !REGISTERED.has(rel) && !rel.startsWith('.openclaw/skills/'),
+  );
+  assert.deepEqual(
+    unregistered,
+    [],
+    'these carry the ruleset but check-rule-copies.js does not compare them: ' +
+      unregistered.join(', ') + ' — register each one or delete it',
+  );
+});
