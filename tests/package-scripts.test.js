@@ -23,3 +23,13 @@ test('CI installs MCP dependencies before root npm test', () => {
     'MCP dependencies must be installed before the root test command runs',
   );
 });
+
+test('root npm test runs the benchmark regression guards', () => {
+  // benchmarks/loc.test.js and benchmarks/correctness.test.js existed but no
+  // command invoked them: loc.js (the headline metric) and the #65 gate fixes
+  // could regress with CI fully green. Wiring them in is only durable if it is
+  // asserted here, or the next edit to this line silently unwires them again.
+  const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.match(packageJson.scripts.test, /benchmarks\/loc\.test\.js/, 'loc.js guard must run');
+  assert.match(packageJson.scripts.test, /benchmarks\/correctness\.test\.js/, 'correctness gate guard must run');
+});
