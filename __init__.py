@@ -141,7 +141,29 @@ def build_injected_context(mode: str | None = None) -> str:
         return _fallback_instructions(effective)
 
 
-def _pre_llm_call(session_id: str = "", **_: Any) -> dict[str, str] | None:
+def _is_deactivation(text: str) -> bool:
+    """Mirror isDeactivationCommand in hooks/ponytail-config.js.
+
+    Only a standalone command turns ponytail off. Matching the phrase anywhere
+    turned it off mid-task for ordinary requests like "add a normal mode
+    toggle", so the whole message must be the command.
+    """
+    return re.sub(r"[.!?\s]+$", "", str(text or "").strip().lower()) in (
+        "stop ponytail",
+        "normal mode",
+    )
+
+
+def _pre_llm_call(
+    session_id: str = "", user_message: str = "", **_: Any
+) -> dict[str, str] | None:
+    global _current_mode
+    # The injected ruleset promises 'Off only: "stop ponytail" / "normal mode"'.
+    # Nothing implemented that here, so on Hermes the promise was empty: the
+    # phrase was silently ignored and ponytail kept injecting every turn.
+    if _is_deactivation(user_message):
+        _current_mode = "off"
+        return {"context": "PONYTAIL MODE OFF — /ponytail full turns it back on."}
     mode = _current_mode or _default_mode()
     context = build_injected_context(mode)
     return {"context": context} if context else None

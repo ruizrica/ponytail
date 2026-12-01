@@ -302,3 +302,51 @@ print(json.dumps({'ctx': mod._fallback_instructions('lite')}))
   assert.match(ctx, /Does it already exist in this codebase\?/);
   assert.ok(ctx.includes('`ponytail:`'));
 });
+
+test('Hermes honours the off-switch its own ruleset advertises', () => {
+  // The injected text says 'Off only: "stop ponytail" / "normal mode"' and
+  // pre_llm_call receives user_message, so the promise is implementable. It was
+  // simply never wired: the phrase was ignored and ponytail kept injecting.
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+off = mod._pre_llm_call(session_id='s1', user_message='stop ponytail')
+after = mod._pre_llm_call(session_id='s1', user_message='build it')
+print(json.dumps({
+    'off': (off or {}).get('context', ''),
+    'after': after,
+}))
+`);
+  const data = JSON.parse(output);
+  assert.match(data.off, /PONYTAIL MODE OFF/, 'the off-switch must be honoured');
+  assert.equal(data.after, null, 'no ruleset is injected once switched off');
+});
+
+test('Hermes does not switch off on prose that merely mentions the phrase', () => {
+  // The over-match bug the JS wording exists to prevent: a normal request must
+  // not be mistaken for a deactivation command.
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+ctx = mod._pre_llm_call(session_id='s1', user_message='add a normal mode toggle to the settings page')
+print(json.dumps({'context': (ctx or {}).get('context', '')}))
+`);
+  const { context } = JSON.parse(output);
+  assert.match(context, /PONYTAIL MODE ACTIVE/, 'a mention must not deactivate ponytail');
+  assert.ok(!/MODE OFF/.test(context));
+});
+
+test('Hermes also accepts the trailing-punctuation form of the off-switch', () => {
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(json.dumps({'context': (mod._pre_llm_call(user_message='Stop Ponytail!') or {}).get('context', '')}))
+`);
+  assert.match(JSON.parse(output).context, /PONYTAIL MODE OFF/);
+});
