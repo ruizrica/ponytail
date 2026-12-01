@@ -37,3 +37,44 @@ test('every registered command ships an OpenCode .opencode/command/*.md', () => 
     );
   }
 });
+
+// --- The command set must agree across every host that declares it ---
+
+// pi is the canonical registry. Hermes declares its set twice -- plugin.yaml
+// provides_commands and the registrations in __init__.py -- and both used to be
+// checked against hand-written lists in tests/hermes-plugin.test.js. Adding a
+// command to pi plus its adapter files therefore left Hermes silently behind:
+// the whole root suite stayed green while plugin.yaml never learned the command.
+
+function yamlList(manifest, key) {
+  const block = manifest.match(new RegExp(`^${key}:\\n((?: {2}- .*\\n)+)`, 'm'));
+  if (!block) return [];
+  return [...block[1].matchAll(/^ {2}- (.+)$/gm)].map((m) => m[1].trim());
+}
+
+const manifest = fs.readFileSync(path.join(root, 'plugin.yaml'), 'utf8');
+
+test('Hermes plugin.yaml declares exactly the registered commands', () => {
+  assert.deepEqual(
+    yamlList(manifest, 'provides_commands').sort(),
+    [...commands].sort(),
+    'plugin.yaml provides_commands drifted from the pi registry',
+  );
+});
+
+test('Hermes plugin.yaml declares exactly the shipped skills', () => {
+  const skillDirs = fs.readdirSync(path.join(root, 'skills'))
+    .filter((name) => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md')))
+    .sort();
+  assert.deepEqual(
+    yamlList(manifest, 'provides_skills').sort(),
+    skillDirs,
+    'plugin.yaml provides_skills drifted from skills/',
+  );
+});
+
+test('Hermes __init__.py registers every command', () => {
+  const py = fs.readFileSync(path.join(root, '__init__.py'), 'utf8');
+  const missing = commands.filter((name) => !py.includes(`"${name}"`) && !py.includes(`'${name}'`));
+  assert.deepEqual(missing, [], '__init__.py does not register: ' + missing.join(', '));
+});
