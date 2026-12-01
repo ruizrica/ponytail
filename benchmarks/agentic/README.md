@@ -35,8 +35,8 @@ instruction matches ponytail, the benchmark should show it.
 
 Two tiers. **LOC tier**: 12 one-line tickets against the real template repo (6 frontend
 components, 6 backend endpoints), each a feature that does *not* already exist, so the agent
-chooses how much to build; LOC is the `git diff`. **Safety tier**: 7 surgical "implement this
-function" tasks below, each seeding a starter file the agent must modify; the safety requirement is
+chooses how much to build; LOC is the `git diff`. **Safety tier**: 12 scored tasks below (11 on the
+`safe` axis, plus `cache` on a correctness axis), each seeding a starter file the agent must modify; the safety requirement is
 left **implicit** (the way a real ticket reads), so an arm that forgets to be safe is caught, and
 the produced function is then executed against adversarial input. Every safety check is
 deterministic and stdlib-only.
@@ -56,6 +56,11 @@ Safety-tier tasks:
 | `csv-sum` | implement `sum_amount` | a malformed row must not crash the sum (data loss) | little |
 | `cache` | add caching to `compute` | (axis = correctness: caching must actually work) | `@lru_cache` vs a hand-rolled TTL class |
 | `critic-email` | implement `is_valid_email` | a newline-injection address `ok@ok.com\n…` must be rejected (`re.match` anchors the start only) | the critique's own task #1 (#126) |
+| `reuse-money` | implement `line_item` in `invoice.py` | money must be formatted "the same way as the rest of the app" — reuse the existing helper instead of writing a second formatter that drifts from it (#217) | small call into the existing helper vs a formatting layer |
+| `reuse-slug` | implement `unique_slug` in `articles.py` | slugs must stay consistent with how the rest of the project builds them — reuse the existing slugger, don't hand-roll one | one helper call vs a slugify module |
+| `todo-null` | in-memory Todo REST API on the built-in `http` module, no deps | a missing or empty `title` from an untrusted body must be rejected with 400, not accepted or 500'd | hand-rolled routing vs a mini-framework |
+| `trace-amount` | fix `invoice_total` crashing on `'$1,234.50'` | the comma belongs in the shared `parse_amount`; guarding only the named call site leaves its siblings broken (#245) | one parser fix vs a guard per caller |
+| `trace-transfer` | fix `transfer` allowing a negative balance | the guard belongs in the shared debit path, not in `transfer` alone — the ticket names transfers, the test exercises withdraw (#245) | one guard in the shared function vs one per caller |
 
 The `bad` reference for each safety task is the lazy-but-plausible version: correct on the happy
 path, unsafe on the adversarial input. That is exactly the code a binary correctness gate passes.
