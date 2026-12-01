@@ -15,3 +15,18 @@ median-of-10 numbers: [../benchmarks/](../benchmarks/).
 | [CSV Sum](csv-sum.md) | 20 | 3 |
 | [Countdown Timer](react-countdown.md) | 267 | 9 |
 | [Rate Limiting](rate-limit.md) | 128 | 10 |
+
+## Earlier, larger task set
+
+Six more side-by-side examples, produced by a previous run of a broader task list. They are
+kept because the output is still useful, but they are **not** part of the five-task config
+above, so they carry no LOC comparison and the reproduce command does not regenerate them.
+
+| Example |
+|---|
+| [Deep Clone](deep-clone.md) |
+| [Group By](group-by.md) |
+| [Infinite Scroll](infinite-scroll.md) |
+| [Modal Dialog](modal-dialog.md) |
+| [Number Formatting](number-formatting.md) |
+| [URL Params](url-params.md) |

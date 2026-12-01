@@ -45,6 +45,20 @@ ${p.response.output.trim()}
 }
 
 const tbl = rows.map(([t, s, b, p]) => `| [${t}](${s}.md) | ${b} | ${p} |`).join('\n');
+
+// Examples that exist on disk but come from an older, broader task list. They used to be
+// orphaned: present in examples/, absent from this index, and not produced by this script,
+// so a reader saw eleven files and an index of five. Listed here so the index stays complete
+// (and survives regeneration, which rewrites this README wholesale).
+const EXTRA = [
+  ['Deep Clone', 'deep-clone'],
+  ['Group By', 'group-by'],
+  ['Infinite Scroll', 'infinite-scroll'],
+  ['Modal Dialog', 'modal-dialog'],
+  ['Number Formatting', 'number-formatting'],
+  ['URL Params', 'url-params'],
+];
+const EXTRA_EXAMPLES = EXTRA.map(([t, s]) => `| [${t}](${s}.md) |`).join('\n');
 const readme = `# Examples
 
 Real model output, verbatim from benchmark runs — the same task answered by the same model
@@ -58,6 +72,16 @@ median-of-10 numbers: [../benchmarks/](../benchmarks/).
 | Example | Without (LOC) | With (LOC) |
 |---|--:|--:|
 ${tbl}
+
+## Earlier, larger task set
+
+Six more side-by-side examples, produced by a previous run of a broader task list. They are
+kept because the output is still useful, but they are **not** part of the five-task config
+above, so they carry no LOC comparison and the reproduce command does not regenerate them.
+
+| Example |
+|---|
+${EXTRA_EXAMPLES}
 `;
 writeFileSync(new URL('../examples/README.md', import.meta.url), readme);
 console.log('wrote examples/README.md');
