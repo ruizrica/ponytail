@@ -78,3 +78,28 @@ test('Hermes __init__.py registers every command', () => {
   const missing = commands.filter((name) => !py.includes(`"${name}"`) && !py.includes(`'${name}'`));
   assert.deepEqual(missing, [], '__init__.py does not register: ' + missing.join(', '));
 });
+
+// --- the shipped OpenCode command files must actually parse ---
+
+test('every OpenCode command file parses into a usable command', () => {
+  // tests above only check that the file EXISTS. The plugin parses each one and
+  // drops anything it cannot read, so a broken frontmatter edit would remove the
+  // command silently while every existence check stayed green.
+  const { parseCommandFile } = require('../.opencode/plugins/ponytail-frontmatter.cjs');
+  const dir = path.join(root, '.opencode', 'command');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
+  assert.ok(files.length > 0, 'no command files found');
+
+  for (const file of files) {
+    const parsed = parseCommandFile(path.join(dir, file));
+    assert.ok(parsed, `${file} did not parse (frontmatter missing or malformed)`);
+    assert.ok(
+      typeof parsed.description === 'string' && parsed.description.trim().length > 10,
+      `${file} has no usable description`,
+    );
+    assert.ok(
+      typeof parsed.template === 'string' && parsed.template.trim().length > 20,
+      `${file} has no usable prompt body`,
+    );
+  }
+});

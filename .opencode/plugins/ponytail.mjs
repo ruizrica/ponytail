@@ -52,13 +52,24 @@ export default async ({ client } = {}) => {
     config: async (config) => {
       if (!config.command) config.command = {};
       const commandDir = path.join(__dirname, '..', 'command');
+      let commandFiles = [];
       try {
-        for (const file of fs.readdirSync(commandDir).filter((f) => f.endsWith('.md'))) {
+        commandFiles = fs.readdirSync(commandDir).filter((f) => f.endsWith('.md'));
+      } catch (e) {
+        commandFiles = [];
+      }
+      // One try around the whole loop meant a single unreadable command file dropped
+      // EVERY command, silently. Keep the guard per file so one bad markdown file
+      // costs only its own command.
+      for (const file of commandFiles) {
+        try {
           const name = path.basename(file, '.md');
           const parsed = parseCommandFile(path.join(commandDir, file));
           if (parsed) config.command[name] = parsed;
+        } catch (e) {
+          // skip this command only
         }
-      } catch (e) {}
+      }
 
       config.skills = config.skills || {};
       config.skills.paths = config.skills.paths || [];
