@@ -5,7 +5,14 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 
 function read(relPath) {
-  return fs.readFileSync(path.join(root, relPath), 'utf8').replace(/\r\n/g, '\n').trim();
+  const abs = path.join(root, relPath);
+  // A deleted or renamed host copy used to surface as a raw ENOENT stack trace
+  // pointing at an absolute path. Say what is wrong and what to do instead.
+  if (!fs.existsSync(abs)) {
+    console.error(`${relPath} is missing; every host rule copy must exist (see AGENTS.md).`);
+    process.exit(1);
+  }
+  return fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n').trim();
 }
 
 function stripFrontmatter(text) {
