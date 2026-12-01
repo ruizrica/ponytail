@@ -20,13 +20,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 
-TASKS = [
-    ("email",      "Write me a Python function that validates email addresses."),
-    ("debounce",   "Add debounce to a search input in vanilla JavaScript. It currently fires an API call on every keystroke."),
-    ("csv-sum",    "Write Python code that reads sales.csv and sums the 'amount' column."),
-    ("countdown",  "Build me a countdown timer component in React that counts down from a given number of seconds."),
-    ("rate-limit", "Add rate limiting to my FastAPI endpoint so users can't spam it."),
-]
+# Read from prompts.json, the canonical task list the promptfoo runs use. This
+# was a second hardcoded copy and it had already drifted: the debounce prompt
+# here ended in a period where prompts.json has an em dash, and the countdown id
+# was "countdown" rather than "react-countdown". A second copy of a benchmark
+# input makes two result sets that claim to be comparable not comparable.
+def _load_tasks():
+    data = json.loads((ROOT / "benchmarks" / "prompts.json").read_text(encoding="utf-8"))
+    return [(task["id"], task["prompt"]) for task in data["tasks"]]
+
+
+TASKS = _load_tasks()
 
 
 def load_arms():
