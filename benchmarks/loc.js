@@ -1,6 +1,14 @@
 // Deterministic code-size metric: non-blank, non-comment lines of code. Counts
 // fenced blocks, or the whole response when the model emitted bare code unfenced.
 // Recorded as the `code_loc` metric per arm (always passes; it is a measurement, not a gate).
+//
+// KNOWN ASYMMETRY, deliberately not changed: `/* ... */` block comments are stripped,
+// `//` and `#` comment lines are filtered, but a Python triple-quoted docstring is
+// COUNTED as code. So documentation is free in JS and costs lines in Python, and any
+// arm that writes fewer docstrings looks smaller than it is. Removing docstrings would
+// redefine the headline metric and make every number in benchmarks/results/ stale
+// without a full re-run, so the choice is left to the maintainer. The behaviour is
+// pinned by loc.test.js so it cannot change silently either way.
 module.exports = (output) => {
   const text = String(output || '');
   const blocks = [...text.matchAll(/```[a-zA-Z0-9_+-]*\r?\n([\s\S]*?)```/g)].map((m) => m[1]);
