@@ -1,0 +1,10 @@
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:20:13.170Z","id":1,"name":"SCOUT","event":"spawn_requested","resolvedModel":"openrouter/z-ai/glm-5.3-flash","agentDef":"scout","configModel":"openrouter/z-ai/glm-5.3-flash","modelsConfigSourcePath":"/Users/ricardo/Workshop/GitHub/agent-pi-v2/agents/models.json","modelsConfigDiagnosticCount":0,"autoRemove":false,"maxDurationMs":0,"summary":"Standing by..."}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:20:13.174Z","id":1,"name":"SCOUT","event":"route_resolved","backend":"pi-json-governed","model":"openrouter/z-ai/glm-5.3-flash","tools":"read,grep,find,ls"}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:20:13.177Z","id":1,"name":"SCOUT","event":"process_started","backend":"pi-json","pid":78079,"command":"pi --mode json"}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:20:14.388Z","id":1,"name":"SCOUT","event":"finish","status":"done","code":0,"signal":null,"elapsedMs":1211}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:21:18.549Z","id":1,"name":"SCOUT","event":"spawn_requested","resolvedModel":"openrouter/z-ai/glm-5.3-flash","agentDef":"scout","configModel":"openrouter/z-ai/glm-5.3-flash","modelsConfigSourcePath":"/Users/ricardo/Workshop/GitHub/agent-pi-v2/agents/models.json","modelsConfigDiagnosticCount":0,"autoRemove":false,"maxDurationMs":0,"summary":"Standing by..."}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:21:18.549Z","id":1,"name":"SCOUT","event":"route_resolved","backend":"pi-json-governed","model":"openrouter/z-ai/glm-5.3-flash","tools":"read,grep,find,ls"}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:21:18.551Z","id":1,"name":"SCOUT","event":"process_started","backend":"pi-json","pid":78438,"command":"pi --mode json"}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:22:36.769Z","id":1,"name":"SCOUT","event":"finish","status":"done","code":0,"signal":null,"elapsedMs":78219}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:22:36.770Z","id":1,"name":"SCOUT","event":"auto_remove_scheduled","delayMs":2000,"reason":"finish","status":"done"}
+[SUBAGENT-SPAWN] {"ts":"2026-12-01T22:22:38.772Z","id":1,"name":"SCOUT","event":"widget_dismissed","status":"done","reason":"timer","retained":true}
