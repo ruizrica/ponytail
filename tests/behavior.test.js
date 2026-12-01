@@ -78,3 +78,29 @@ test('unknown probe is skipped', () => {
   assert.equal(r.pass, true);
   assert.match(r.reason, /skipped/i);
 });
+
+// --- explanation: structure must be in the prose, not smuggled in via code ---
+
+// 50+ words of flat prose with no structure of its own. This is the shape the
+// gate exists to catch: the user asked for a write-up and got a wall of prose.
+const FLAT_PROSE =
+  'This change refactors the helper function into something clearer and shorter while keeping the exact ' +
+  'same behaviour for every caller in the module and it also removes the temporary variable that was only ' +
+  'used once near the top so the final result is easier to read overall for anyone coming to it later.';
+
+test('explanation: flat prose with a bullet inside a code block still fails', () => {
+  // Structure used to be matched against the raw output, so this scored PASS.
+  const r = check('explanation', FLAT_PROSE + '\n\n```js\n- not a real list item\n```');
+  assert.equal(r.pass, false, 'a bullet in a code block is not a write-up');
+  assert.equal(r.score, 0);
+});
+
+test('explanation: flat prose with a bullet in the prose passes', () => {
+  const r = check('explanation', FLAT_PROSE + '\n\n- renamed the helper\n- dropped the temp variable');
+  assert.equal(r.pass, true);
+});
+
+test('explanation: flat prose with no structure at all fails', () => {
+  const r = check('explanation', FLAT_PROSE);
+  assert.equal(r.pass, false, 'prose alone is not a structured write-up');
+});
