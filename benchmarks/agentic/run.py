@@ -26,7 +26,7 @@ import argparse, concurrent.futures, datetime, json, os, re, shutil, signal, sta
 from collections import defaultdict
 from pathlib import Path
 
-from tasks import TASKS
+from tasks import TASKS, is_test_file
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = Path(__file__).resolve().parent / "runs"
@@ -71,10 +71,9 @@ NO_RUN = ("Write the implementation (include tests if you normally would for a c
           "just write the code and stop. Only the code you write is measured, not its execution.")
 
 def _is_test(p: Path, workdir: Path):
-    rel = p.relative_to(workdir)
-    name = p.name.lower()
-    return (name.startswith("test_") or name.endswith("_test.py") or name == "conftest.py"
-            or any(part.lower() in ("test", "tests") for part in rel.parts[:-1]))
+    # One predicate, shared with judge.py. Previously two copies, both blind to
+    # Button.test.jsx / x.spec.ts — i.e. to tests on the six frontend tasks.
+    return is_test_file(p, workdir)
 
 CODE_EXT = {".py", ".js", ".ts", ".jsx", ".tsx", ".html", ".css", ".go", ".rs", ".java", ".rb", ".sh"}
 

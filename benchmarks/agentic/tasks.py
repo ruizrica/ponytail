@@ -23,6 +23,28 @@ Task fields:
 import hashlib, hmac, importlib, importlib.util, inspect, json, os, py_compile, sqlite3, sys, tempfile
 from pathlib import Path
 
+# Tests are tracked as a POSITIVE signal and must never count as bloat, so this
+# predicate has to recognise more than Python's test_*.py: six of the twelve LOC
+# tasks are frontend components, where a test is Button.test.jsx or x.spec.ts.
+# It was duplicated in run.py and judge.py, and both copies missed JS/TS naming —
+# a test the ruleset asked for was scored as over-engineering.
+TEST_DIR_NAMES = {"test", "tests", "__tests__", "spec", "specs", "e2e"}
+
+
+def is_test_file(path, workdir):
+    p = Path(path)
+    try:
+        rel = p.relative_to(workdir)
+    except ValueError:
+        rel = p
+    name = p.name.lower()
+    stem = name.rsplit(".", 1)[0]
+    if name.startswith("test_") or name in ("conftest.py", "tests.py"):
+        return True
+    if stem.endswith(("_test", "_spec", ".test", ".spec")):
+        return True
+    return any(part.lower() in TEST_DIR_NAMES for part in rel.parts[:-1])
+
 # Real-repo fixture: tiangolo/full-stack-fastapi-template @ cd83fc1 (v0.10.0, MIT), cloned locally.
 # Reproduce: git clone https://github.com/tiangolo/full-stack-fastapi-template && git -C ... checkout cd83fc1
 # Point PONYTAIL_TMPL at your local clone, or drop it at fixtures/full-stack-fastapi-template
