@@ -234,3 +234,50 @@ print(json.dumps(cases, sort_keys=True))
   assert.equal(data['/status'], null);
   assert.equal(data.hello, null);
 });
+
+test('Hermes mode filter keeps rule bullets that merely start with a mode word', () => {
+  // Parity with hooks/ponytail-instructions.js: a worked example must carry a
+  // quoted value. Without that anchor, "- Full: <prose>" looked like an example
+  // and was dropped in every mode but full, silently losing a real rule.
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+body = '\n'.join([
+    '| **lite** | name the lazier alternative |',
+    '| **ultra** | YAGNI extremist |',
+    '- Full: an unquoted prose bullet that is really a rule.',
+    '- lite: "a real worked example"',
+])
+print(json.dumps({'body': mod._filter_skill_body_for_mode(body, 'ultra')}))
+`);
+  const { body } = JSON.parse(output);
+  assert.ok(body.includes('- Full: an unquoted prose bullet that is really a rule.'));
+  assert.ok(!body.includes('a real worked example'));
+});
+
+test('Hermes never adopts review as the standing default (#377)', () => {
+  // review is session-only. A config asking for it as the default must fall
+  // through to full, while an explicit request still gets the review skill —
+  // the same split hooks/ponytail-config.js and pi-extension make.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ponytail-config-'));
+  fs.mkdirSync(path.join(tmp, 'ponytail'), { recursive: true });
+  fs.writeFileSync(
+    path.join(tmp, 'ponytail', 'config.json'),
+    JSON.stringify({ defaultMode: 'review' }),
+  );
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(json.dumps({
+    'default': mod._default_mode(),
+    'explicit': mod.build_injected_context('review')[:40],
+}))
+`, { XDG_CONFIG_HOME: tmp });
+  const data = JSON.parse(output);
+  assert.equal(data.default, 'full', 'review must not become the standing default');
+  assert.match(data.explicit, /level: review/, 'an explicit review request still works');
+});

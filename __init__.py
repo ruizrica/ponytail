@@ -50,12 +50,15 @@ def _config_dir() -> Path:
 
 
 def _default_mode() -> str:
-    env_mode = _normalize_config_mode(os.environ.get("PONYTAIL_DEFAULT_MODE"))
+    # A default must be a runtime level: review is a session-only mode, never a
+    # standing default (#377). hooks/ponytail-config.js enforces the same rule;
+    # accepting review here made the review skill the default for every turn.
+    env_mode = _normalize_runtime_mode(os.environ.get("PONYTAIL_DEFAULT_MODE"))
     if env_mode:
         return env_mode
     try:
         data = json.loads((_config_dir() / "config.json").read_text(encoding="utf-8"))
-        file_mode = _normalize_config_mode(data.get("defaultMode"))
+        file_mode = _normalize_runtime_mode(data.get("defaultMode"))
         if file_mode:
             return file_mode
     except Exception:
@@ -77,7 +80,11 @@ def _filter_skill_body_for_mode(body: str, mode: str) -> str:
             if label_mode and label_mode != effective:
                 continue
 
-        example_label = re.match(r"^-\s*([^:]+):\s*", line)
+        # Require a quoted value: every worked example is `- lite: "..."`. Without
+        # this anchor an ordinary rule bullet that starts with a mode word (e.g.
+        # "- Full: ...") looks like a worked example and is silently dropped in
+        # every other mode. Mirrors hooks/ponytail-instructions.js.
+        example_label = re.match(r'^-\s*([^:]+):\s*"', line)
         if example_label:
             label_mode = _normalize_runtime_mode(example_label.group(1))
             if label_mode and label_mode != effective:
