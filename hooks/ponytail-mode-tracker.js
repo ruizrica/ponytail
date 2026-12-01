@@ -41,6 +41,12 @@ function finish() {
     // Match /ponytail commands
     let modeSwitched = false;
     let deactivated = false;
+    // Notice to emit without changing mode. Qoder gets exactly ONE JSON write per
+    // invocation (it has no SessionStart, so the tracker also delivers the
+    // ruleset), so the notice is folded into that write's header instead of
+    // being written on its own — two writeHookOutput calls concatenate into
+    // invalid JSON because it emits no trailing newline.
+    let notice = '';
     if (/^[/@$]ponytail/.test(prompt)) {
       const parts = prompt.split(/\s+/);
       const cmd = parts[0].replace(/^[@$]/, '/');
@@ -81,11 +87,8 @@ function finish() {
           // announced a mode change; the pi extension returns "invalid" for
           // the same input. mode stays null, so no switch fires (and Qoder
           // still gets its ruleset below).
-          writeHookOutput(
-            'UserPromptSubmit',
-            readMode() || getDefaultMode(),
-            'PONYTAIL: unknown mode "' + arg + '". Valid levels: off, lite, full, ultra. Level unchanged.',
-          );
+          notice = 'PONYTAIL: unknown mode "' + arg + '". Valid levels: off, lite, full, ultra. Level unchanged.';
+          if (!isQoder) writeHookOutput('UserPromptSubmit', readMode() || getDefaultMode(), notice);
         }
       }
 
@@ -100,11 +103,8 @@ function finish() {
         // every later turn — and every subagent, and Qoder, which has no
         // SessionStart to reset it — receive only the pointer line instead of
         // the ruleset. The slash command loads the review skill body itself.
-        writeHookOutput(
-          'UserPromptSubmit',
-          readMode() || getDefaultMode(),
-          'PONYTAIL REVIEW — task-scoped; the active level is unchanged.',
-        );
+        notice = 'PONYTAIL REVIEW — task-scoped; the active level is unchanged.';
+        if (!isQoder) writeHookOutput('UserPromptSubmit', readMode() || getDefaultMode(), notice);
       } else if (mode && mode !== 'off') {
         setMode(mode);
         modeSwitched = true;
@@ -155,7 +155,9 @@ function finish() {
         // folded into the ruleset header so Qoder gets both in one write.
         const header = modeSwitched
           ? 'PONYTAIL MODE CHANGED — level: ' + currentMode + '\n\n'
-          : '';
+          : notice
+            ? notice + '\n\n'
+            : '';
         writeHookOutput('UserPromptSubmit', currentMode, header + getPonytailInstructions(currentMode));
       }
     }

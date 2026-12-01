@@ -530,3 +530,40 @@ assert.match(revScopeResult.stdout, /unknown mode/, 'an unknown mode must be rep
 // A real switch still works and still persists.
 revScopeResult = run('ponytail-mode-tracker.js', revScopeEnv, JSON.stringify({ prompt: '/ponytail lite' }));
 assert.equal(fs.readFileSync(revScopeFlag, 'utf8'), 'lite', 'a valid switch must still persist');
+
+// --- Qoder: exactly one JSON object per UserPromptSubmit ---
+
+// Qoder has no SessionStart, so the tracker also delivers the ruleset on every
+// prompt. writeHookOutput emits JSON with no trailing newline, so a second call
+// concatenates two objects into invalid JSON and Qoder loses the ruleset. Every
+// branch that reports without switching must fold its notice into that one write.
+const qoderOneHome = path.join(temp, 'qoder-onepath-home');
+const qoderOneDir = path.join(qoderOneHome, '.qoder');
+fs.mkdirSync(qoderOneDir, { recursive: true });
+fs.writeFileSync(path.join(qoderOneDir, '.ponytail-active'), 'full');
+const qoderOneEnv = { HOME: qoderOneHome, USERPROFILE: qoderOneHome, QODER_SESSION_ID: 'q1' };
+
+for (const prompt of ['/ponytail lite', '/ponytail-review', '/ponytail banana', 'build the thing']) {
+  const oneResult = run('ponytail-mode-tracker.js', qoderOneEnv, JSON.stringify({ prompt }));
+  assert.equal(oneResult.status, 0, oneResult.stderr);
+  assert.ok(oneResult.stdout.trim(), `Qoder must receive output for "${prompt}"`);
+  assert.doesNotThrow(
+    () => JSON.parse(oneResult.stdout),
+    `Qoder output must be exactly one JSON object for "${prompt}"`,
+  );
+}
+
+// And the folded notice must actually reach Qoder, not be dropped by the fold.
+// Reset the flag first: the loop above legitimately switched the level to lite.
+fs.writeFileSync(path.join(qoderOneDir, '.ponytail-active'), 'full');
+const qoderReviewResult = run(
+  'ponytail-mode-tracker.js',
+  qoderOneEnv,
+  JSON.stringify({ prompt: '/ponytail-review' }),
+);
+assert.match(qoderReviewResult.stdout, /task-scoped/, 'Qoder must receive the review notice');
+assert.equal(
+  fs.readFileSync(path.join(qoderOneDir, '.ponytail-active'), 'utf8'),
+  'full',
+  'review must not be persisted on Qoder either',
+);
