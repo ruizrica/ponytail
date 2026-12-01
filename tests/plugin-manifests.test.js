@@ -15,13 +15,36 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
+// Derived from the tree, not listed: a hardcoded five meant a sixth adapter
+// would ship with no structural test at all, which is how .claude-plugin lost
+// `license` in the first place. Discovered by directory shape so the next host
+// is covered the moment its manifest lands.
 const MANIFESTS = [
-  '.claude-plugin/plugin.json',
-  '.codex-plugin/plugin.json',
-  '.devin-plugin/plugin.json',
+  ...fs.readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && /^\..+-plugin$/.test(e.name))
+    .map((e) => `${e.name}/plugin.json`)
+    .filter((rel) => fs.existsSync(path.join(root, rel))),
+  // GitHub's Copilot marketplace nests its manifest under .github/plugin/
+  // instead of a .<host>-plugin directory, so the pattern above cannot find it.
   '.github/plugin/plugin.json',
-  '.qoder-plugin/plugin.json',
-];
+].sort();
+
+test('manifest discovery finds the shipped adapters', () => {
+  // Guards the discovery itself: a broken pattern would leave the loop below
+  // asserting nothing and still reporting green.
+  assert.ok(MANIFESTS.length >= 5, `expected at least 5 plugin manifests, found ${MANIFESTS.length}`);
+});
+
+test('every shipped plugin adapter is documented in the portability table', () => {
+  // docs/agent-portability.md exists to say which hosts are supported. Devin
+  // shipped a manifest, a README section and a version check while being absent
+  // from it entirely, so users reading that file would conclude it was unsupported.
+  const doc = fs.readFileSync(path.join(root, 'docs', 'agent-portability.md'), 'utf8').toLowerCase();
+  for (const rel of MANIFESTS) {
+    const host = rel.replace(/^\//, '').split('/')[0].replace(/^\./, '').replace(/-plugin$/, '');
+    assert.ok(doc.includes(host), `${rel} ships, but no "${host}" host appears in docs/agent-portability.md`);
+  }
+});
 
 const read = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 
