@@ -39,5 +39,12 @@ jobs:
       - name: Verify benchmark instruments (no API)
         run: node benchmarks/robustness-audit.js --selftest
 
+      # The agentic harness's 24 instrument checks: each task's good reference must
+      # score correct+safe and its bad reference must be caught on its axis. No API
+      # spend, about a second. Nothing ran it, so a broken safety scorer could reach
+      # main and silently invalidate the published agentic safety numbers.
+      - name: Verify agentic instruments (no API)
+        run: python3 benchmarks/agentic/run.py --selftest
+
       - name: Run tests
         run: npm test

@@ -33,3 +33,15 @@ test('root npm test runs the benchmark regression guards', () => {
   assert.match(packageJson.scripts.test, /benchmarks\/loc\.test\.js/, 'loc.js guard must run');
   assert.match(packageJson.scripts.test, /benchmarks\/correctness\.test\.js/, 'correctness gate guard must run');
 });
+
+test('CI runs the agentic instrument self-test', () => {
+  // 24 offline checks (good ref -> correct+safe, bad ref -> caught on its axis).
+  // The harness is the source of the published safety numbers; without this step
+  // in CI the selftest is one more guard no command runs.
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'test.yml'), 'utf8');
+  assert.match(workflow, /benchmarks\/agentic\/run\.py --selftest/, 'agentic selftest must run in CI');
+  assert.ok(
+    workflow.indexOf('benchmarks/agentic/run.py --selftest') < workflow.indexOf('npm test'),
+    'instruments must be verified before the suite',
+  );
+});
