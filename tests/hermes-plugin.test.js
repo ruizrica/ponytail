@@ -281,3 +281,24 @@ print(json.dumps({
   assert.equal(data.default, 'full', 'review must not become the standing default');
   assert.match(data.explicit, /level: review/, 'an explicit review request still works');
 });
+
+test('Hermes fallback serves AGENTS.md instead of a hand-written prose copy', () => {
+  // Same derivation as hooks/ponytail-instructions.js. A prose summary of the
+  // rules is a second source of truth, and the JS one had already drifted.
+  const output = python(String.raw`
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('ponytail_hermes_plugin', '__init__.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(json.dumps({'ctx': mod._fallback_instructions('lite')}))
+`);
+  const { ctx } = JSON.parse(output);
+  assert.match(ctx, /^PONYTAIL MODE ACTIVE — level: lite/);
+  // A distinctive AGENTS.md sentence, proving it is the source.
+  assert.ok(ctx.includes('The best code is the code never written.'));
+  // Frontmatter and the repo-self note are stripped.
+  assert.ok(!ctx.includes('(Yes, this file also applies'));
+  // The full ladder survives, which the old prose summary compressed away.
+  assert.match(ctx, /Does it already exist in this codebase\?/);
+  assert.ok(ctx.includes('`ponytail:`'));
+});

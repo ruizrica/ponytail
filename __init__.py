@@ -95,18 +95,30 @@ def _filter_skill_body_for_mode(body: str, mode: str) -> str:
 
 
 def _fallback_instructions(mode: str) -> str:
-    return (
+    """Used only when SKILL.md cannot be read. Serves AGENTS.md, the repo's
+    canonical compact ruleset — shipped in the package and byte-guarded against
+    every host copy by scripts/check-rule-copies.js — matching
+    hooks/ponytail-instructions.js.
+
+    This used to be a hand-written prose summary of the rules, which is exactly
+    the drift exposure that made the JS fallback wrong. Deriving it removes the
+    copy instead of adding a check.
+    """
+    header = (
         f"PONYTAIL MODE ACTIVE — level: {mode}\n\n"
-        "You are a lazy senior developer. Lazy means efficient, not careless. "
-        "The best code is the code never written.\n\n"
-        "Before any code, stop at the first rung that holds: YAGNI, stdlib, "
-        "native platform, installed dependency, one line, then minimum code. "
-        "No unrequested abstractions, avoidable dependencies, boilerplate, or "
-        "speculative scaffolding. Deletion over addition. Boring over clever. "
-        "Do not simplify away trust-boundary validation, data-loss handling, "
-        "security, accessibility, explicitly requested behavior, or one small "
-        "runnable check for non-trivial logic."
+        "ACTIVE EVERY RESPONSE. Off only: \"stop ponytail\" / \"normal mode\". "
+        "Switch level: `/ponytail lite|full|ultra`.\n\n"
     )
+    try:
+        body = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    except OSError:
+        return header + (
+            "Ruleset unavailable: neither skills/ponytail/SKILL.md nor AGENTS.md "
+            "could be read. Reinstall the plugin."
+        )
+    body = _strip_frontmatter(body)
+    body = re.sub(r"\n\n\(Yes, this file also applies[\s\S]*?\)\s*$", "", body)
+    return header + body.strip()
 
 
 def build_injected_context(mode: str | None = None) -> str:
