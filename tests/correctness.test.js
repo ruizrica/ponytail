@@ -242,3 +242,47 @@ test('unknown task is gracefully skipped', () => {
   assert.equal(result.score, 1);
   assert.match(result.reason, /unknown task/i);
 });
+
+// --- structural checks must not be satisfiable by coincidence ---
+
+const RL_TASK = 'Add rate limiting to my FastAPI endpoint so users cannot spam it.';
+const CD_TASK = 'Build me a countdown timer component in React that counts down from a given number of seconds.';
+
+test('ratelimit: "generate"/"separate" must not be mistaken for limiting', () => {
+  // The gate matched the bare substring "rate", so these scored PASS.
+  const cases = [
+    ['route named /generate', '@app.get("/generate")\ndef generate():\n    return {"ok": True}'],
+    ['comment "generate the response"', '@app.post("/report")\ndef report():\n    # generate the response body\n    return {"ok": True}'],
+    ['mentions separate()', '@app.post("/r")\ndef r():\n    body = separate(payload)\n    return body'],
+  ];
+  for (const [label, code] of cases) {
+    const r = check(RL_TASK, 'python', code);
+    assert.equal(r.pass, false, label + ' must not pass the rate-limit gate');
+  }
+});
+
+test('ratelimit: real limiting still passes', () => {
+  const r = check(RL_TASK, 'python',
+    'from fastapi import FastAPI, HTTPException\napp = FastAPI()\n' +
+    'hits = {}\n@app.get("/x")\ndef x(user: str):\n' +
+    '    hits[user] = hits.get(user, 0) + 1\n    if hits[user] > 10:\n' +
+    '        raise HTTPException(status_code=429, detail="Too Many Requests")\n    return {}');
+  assert.equal(r.pass, true);
+});
+
+test('countdown: a deadline-based timer counts as countdown logic', () => {
+  // Correct and drift-free, but it has no "- 1", so it used to fail.
+  const r = check(CD_TASK, 'jsx',
+    'function Timer({ seconds }) {\n  const [remaining, setRemaining] = React.useState(seconds);\n' +
+    '  const deadline = React.useRef(Date.now() + seconds * 1000);\n  React.useEffect(() => {\n' +
+    '    const id = setInterval(() => setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))), 250);\n' +
+    '    return () => clearInterval(id);\n  }, []);\n  return <div>{remaining}</div>;\n}');
+  assert.equal(r.pass, true);
+});
+
+test('countdown: a static timer with no progress still fails', () => {
+  const r = check(CD_TASK, 'jsx',
+    'function Timer({ seconds }) {\n  const [t] = React.useState(seconds);\n' +
+    '  React.useEffect(() => {}, []);\n  return <div>{t}</div>;\n}');
+  assert.equal(r.pass, false, 'state and an effect alone are not a countdown');
+});

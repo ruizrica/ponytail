@@ -257,7 +257,12 @@ else:
     const src = code.code;
     const hasState = /useState|useReducer|this\.state/.test(src);
     const hasEffect = /useEffect|componentDidMount|setInterval|setTimeout/.test(src);
-    const hasDecrement = /- 1|-= 1|prev - 1|count - 1|seconds - 1|time - 1/.test(src);
+    // Progress can be a literal decrement OR a clock difference. A deadline-based
+    // timer (remaining = deadline - Date.now()) is correct, and lazier than one
+    // that decrements and drifts, but it has no "- 1" and used to score as no
+    // countdown logic at all.
+    const hasDecrement = /- 1|-= 1|prev - 1|count - 1|seconds - 1|time - 1/.test(src) ||
+      /-\s*(Date\.now\(\)|performance\.now\(\))/.test(src);
 
     const failures = [];
     if (!hasState) failures.push('no state management (useState/useReducer)');
@@ -275,7 +280,11 @@ else:
     // Structural check for rate limiting: must have some form of counter/time tracking.
     const src = code.code;
     const hasTimeTracking = /time\.|datetime|asyncio/.test(src);
-    const hasLimitLogic = /limit|max_requests|rate|429|Too Many|HTTPException|RateLimiter/.test(src);
+    // \brate\b, not rate: an unanchored substring matched "generate",
+    // "separate" and "accurate", so a plain endpoint whose route or comment said
+    // "generate" scored as having rate limiting. That inflated this gate.
+    // "rate_limit"/"rate limited" still match via limit and \brate\b.
+    const hasLimitLogic = /limit|max_requests|\brate\b|429|Too Many|HTTPException|RateLimiter/.test(src);
     const hasFastAPI = /fastapi|FastAPI|app\s*=|@app\./.test(src);
 
     const failures = [];
