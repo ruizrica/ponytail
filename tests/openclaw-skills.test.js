@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const path = require('path');
 const { NAMES, render, outPath, sourceBody, DESCRIPTIONS } = require('../scripts/build-openclaw-skills');
 
 for (const name of NAMES) {
@@ -24,3 +25,18 @@ for (const name of NAMES) {
     assert.ok(d.length <= 160 && !d.includes('\n'), 'description too long or multiline');
   });
 }
+
+test('every skill under skills/ is shipped, not just the described ones', () => {
+  // The generator keyed off the DESCRIPTIONS map, so a new skill was silently
+  // absent from .openclaw/ while both the build and this suite stayed green.
+  const dir = path.join(__dirname, '..', 'skills');
+  const onDisk = fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md')))
+    .map((e) => e.name)
+    .sort();
+
+  assert.deepEqual(NAMES, onDisk, 'NAMES must be derived from skills/, not a hardcoded list');
+  for (const name of onDisk) {
+    assert.ok(fs.existsSync(outPath(name)), `${name} has no committed .openclaw copy — run the build`);
+  }
+});

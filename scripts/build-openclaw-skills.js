@@ -25,7 +25,25 @@ const DESCRIPTIONS = {
   'ponytail-help': "Quick reference for ponytail's modes, skills, and commands. One-shot display.",
 };
 
-const NAMES = Object.keys(DESCRIPTIONS);
+// Derived from skills/, not from the DESCRIPTIONS keys. Keying off the map meant
+// a new shipped skill was silently absent from the OpenClaw package: the build
+// exited 0, the test iterated the same hardcoded NAMES, and both stayed green
+// while OpenClaw users never got the skill. Now a new skill fails the build until
+// it has a description here. scripts/publish-openclaw-skills.js already reads the
+// directory for exactly this reason.
+const SKILLS_DIR = path.join(ROOT, 'skills');
+const NAMES = fs.readdirSync(SKILLS_DIR, { withFileTypes: true })
+  .filter((e) => e.isDirectory() && fs.existsSync(path.join(SKILLS_DIR, e.name, 'SKILL.md')))
+  .map((e) => e.name)
+  .sort();
+
+const undescribed = NAMES.filter((name) => !DESCRIPTIONS[name]);
+if (undescribed.length) {
+  throw new Error(
+    'missing OpenClaw description for: ' + undescribed.join(', ') +
+    ' — add one to DESCRIPTIONS in scripts/build-openclaw-skills.js',
+  );
+}
 
 function sourceBody(name) {
   const src = fs.readFileSync(path.join(ROOT, 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
