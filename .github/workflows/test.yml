@@ -32,5 +32,12 @@ jobs:
       - name: Check version consistency
         run: node scripts/check-versions.js
 
+      # The robustness audit ships 16 instruments that each carry a known-good and
+      # a known-lazy-wrong reference. --selftest proves every one still
+      # discriminates, with zero API spend and no network. Nothing ran it in CI,
+      # so a broken grader could reach main and quietly invalidate a benchmark run.
+      - name: Verify benchmark instruments (no API)
+        run: node benchmarks/robustness-audit.js --selftest
+
       - name: Run tests
         run: npm test
