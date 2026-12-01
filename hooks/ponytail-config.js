@@ -127,37 +127,37 @@ function getDefaultMode() {
 }
 
 // Silence the pi "Ponytail loaded" startup toast while keeping ponytail active.
-// PONYTAIL_QUIET_STARTUP=1 (or any truthy value; 0/false/empty mean "show it")
-// takes precedence, else config.quietStartup === true. Mirrors getHideStatus.
-function getQuietStartup() {
-  const env = process.env.PONYTAIL_QUIET_STARTUP;
-  if (env !== undefined) {
-    const v = env.trim().toLowerCase();
-    return v !== '' && v !== '0' && v !== 'false' && v !== 'no';
-  }
+// A boolean opt-in from an env var. Returns null when the var is unset so the
+// caller can fall through to config. "0", "false", "no" and empty all mean
+// OFF — a plain Boolean() would read "0" as ON, which is the bug this spell-out
+// exists to avoid. Shared by getQuietStartup and getHideStatus: they were two
+// copies of this logic that had to be kept agreeing by hand.
+function envFlag(name) {
+  const env = process.env[name];
+  if (env === undefined) return null;
+  const v = env.trim().toLowerCase();
+  return v !== '' && v !== '0' && v !== 'false' && v !== 'no';
+}
+
+function configFlag(key) {
   try {
     const config = JSON.parse(fs.readFileSync(getConfigPath(), 'utf8').replace(/^\uFEFF/, ''));
-    return config.quietStartup === true;
+    return config[key] === true;
   } catch (_) {
     return false;
   }
 }
 
+// PONYTAIL_QUIET_STARTUP takes precedence, else config.quietStartup === true.
+// Silences the pi "Ponytail loaded" startup toast while keeping ponytail active.
+function getQuietStartup() {
+  return envFlag('PONYTAIL_QUIET_STARTUP') ?? configFlag('quietStartup');
+}
+
 // Hide the status-bar indicator while keeping ponytail active (#324).
-// PONYTAIL_HIDE_STATUS=1 (or any truthy value; 0/false/empty mean "don't hide")
-// takes precedence, else config.hideStatus === true.
+// PONYTAIL_HIDE_STATUS takes precedence, else config.hideStatus === true.
 function getHideStatus() {
-  const env = process.env.PONYTAIL_HIDE_STATUS;
-  if (env !== undefined) {
-    const v = env.trim().toLowerCase();
-    return v !== '' && v !== '0' && v !== 'false' && v !== 'no';
-  }
-  try {
-    const config = JSON.parse(fs.readFileSync(getConfigPath(), 'utf8').replace(/^\uFEFF/, ''));
-    return config.hideStatus === true;
-  } catch (_) {
-    return false;
-  }
+  return envFlag('PONYTAIL_HIDE_STATUS') ?? configFlag('hideStatus');
 }
 
 function writeDefaultMode(mode) {
