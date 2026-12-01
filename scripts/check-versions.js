@@ -63,8 +63,16 @@ const shared = distinct.length === 1 ? distinct[0] : null;
 // version files were never bumped, which mutual agreement alone cannot.
 if (shared && process.env.GITHUB_REF_TYPE === 'tag') {
   const tag = process.env.GITHUB_REF_NAME || '';
-  const tagVersion = tag.replace(/^v/, '');
-  if (PINNED_SEMVER.test(tagVersion) && tagVersion !== shared) {
+  // Compare the numeric core, not the whole tag. A prerelease tag
+  // (v4.10.0-rc.1) is a normal release, and requiring a bare X.Y.Z meant the
+  // whole check was skipped for it — shipping exactly the #260 failure (stale
+  // version files, tag ahead) with the guard silent. No version at all is a
+  // release-process error, so say so instead of passing quietly.
+  const tagVersion = (tag.replace(/^v/, '').match(/^\d+\.\d+\.\d+/) || [])[0];
+  if (!tagVersion) {
+    console.error(`release tag ${JSON.stringify(tag)} carries no X.Y.Z version to check against ${shared}; tag the release as vX.Y.Z`);
+    failed = true;
+  } else if (tagVersion !== shared) {
     console.error(`release tag ${tag} does not match version ${shared}; bump the version files before tagging`);
     failed = true;
   }
