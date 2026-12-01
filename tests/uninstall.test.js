@@ -55,6 +55,16 @@ fs.writeFileSync(cursorHooksPath, JSON.stringify({
   },
 }));
 
+// Two state files the hand-written sweep used to miss: Qoder's mode flag, and
+// the statusline-nudge marker (which, left behind, silently suppressed the
+// statusline setup offer on every subsequent install).
+const qoderDir = path.join(home, '.qoder');
+fs.mkdirSync(qoderDir, { recursive: true });
+const qoderFlagPath = path.join(qoderDir, '.ponytail-active');
+fs.writeFileSync(qoderFlagPath, 'full');
+const nudgePath = path.join(claudeDir, '.ponytail-statusline-nudged');
+fs.writeFileSync(nudgePath, '');
+
 const env = {
   HOME: home,
   USERPROFILE: home,
@@ -66,6 +76,8 @@ assert.equal(result.status, 0, result.stderr);
 assert.equal(fs.existsSync(flagPath), false, 'mode flag must be removed');
 assert.equal(fs.existsSync(configPath), false, 'config file must be removed');
 assert.equal(fs.existsSync(cursorFlagPath), false, 'Cursor mode flag must be removed');
+assert.equal(fs.existsSync(qoderFlagPath), false, 'Qoder mode flag must be removed');
+assert.equal(fs.existsSync(nudgePath), false, 'statusline nudge flag must be removed');
 assert.deepEqual(
   JSON.parse(fs.readFileSync(cursorHooksPath, 'utf8')),
   { version: 1, hooks: { sessionStart: [{ command: './hooks/mine.sh' }] } },

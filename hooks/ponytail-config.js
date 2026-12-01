@@ -73,6 +73,22 @@ function getClaudeDir() {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
+// Everything ponytail writes outside its own package, and every directory it can
+// write it in. The writers and scripts/uninstall.js read this one list, so a new
+// state file or a new host cannot end up cleaned up incompletely.
+// ponytail: the host env vars (PLUGIN_DATA, COPILOT_PLUGIN_DATA) are absent when
+// uninstall runs from a plain shell, so this enumerates the static locations and
+// leaves per-host data dirs to their host's own uninstall command.
+const STATE_FILES = ['.ponytail-active', '.ponytail-statusline-nudged'];
+
+function stateDirs() {
+  return [
+    getClaudeDir(),
+    path.join(os.homedir(), '.cursor'),   // Cursor (#817)
+    path.join(os.homedir(), '.qoder'),    // Qoder
+  ];
+}
+
 function getDefaultMode() {
   // 1. Environment variable (highest priority)
   const envMode = process.env.PONYTAIL_DEFAULT_MODE;
@@ -158,6 +174,8 @@ module.exports = {
   getConfigDir,
   getConfigPath,
   getClaudeDir,
+  STATE_FILES,
+  stateDirs,
   getHideStatus,
   getQuietStartup,
   isShellSafe,

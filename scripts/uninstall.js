@@ -6,9 +6,8 @@
 // this only cleans up what those commands can't see.
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const { getConfigPath, getClaudeDir } = require('../hooks/ponytail-config');
+const { getConfigPath, getClaudeDir, STATE_FILES, stateDirs } = require('../hooks/ponytail-config');
 const cursorHooks = require('./cursor-hooks');
 
 const STATUSLINE_SCRIPT = 'ponytail-statusline';
@@ -22,8 +21,13 @@ function removeIfExists(filePath, label) {
   }
 }
 
-removeIfExists(path.join(getClaudeDir(), '.ponytail-active'), 'mode flag');
-removeIfExists(path.join(os.homedir(), '.cursor', '.ponytail-active'), 'Cursor mode flag');
+// Sweep every state file ponytail can write, across every directory it writes in.
+// This used to name two paths by hand and missed ~/.qoder entirely, plus the
+// statusline-nudge flag — which then suppressed the setup offer on every later
+// install. STATE_FILES/stateDirs are shared with the writers, so they can't drift.
+for (const dir of stateDirs()) {
+  for (const name of STATE_FILES) removeIfExists(path.join(dir, name), name);
+}
 removeIfExists(getConfigPath(), 'config file');
 
 // Cursor hooks (#817): drop only ponytail's entries from ~/.cursor/hooks.json,
