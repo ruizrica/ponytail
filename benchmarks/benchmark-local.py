@@ -96,6 +96,7 @@ def run(model, repeat, ollama_url):
     task_ids = [t[0] for t in TASKS]
     # results[arm][task_id] = list of {loc, time}
     results = {arm: {t: [] for t in task_ids} for arm in arms}
+    results_path = Path(__file__).parent / "benchmark-local-results.json"
     total = len(arms) * len(TASKS) * repeat
 
     done = 0
@@ -108,6 +109,11 @@ def run(model, repeat, ollama_url):
                 response, elapsed = call_ollama(model, system, task_prompt, ollama_url)
                 loc = count_loc(response)
                 results[arm][task_id].append({"loc": loc, "time": elapsed, "response": response})
+                # Persist after every cell. This used to write only after the whole
+                # matrix finished, so one HTTP error, one 180s timeout, or a Ctrl-C
+                # threw away every completed cell. judge.py (the sibling harness)
+                # already writes incrementally for the same reason.
+                results_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
                 print(f"{loc} LOC  {elapsed}s")
 
     # compute medians
@@ -145,15 +151,15 @@ def run(model, repeat, ollama_url):
     print("  LOC vs baseline (median totals)")
     print(f"{'=' * 60}")
     base_total = sum(med_loc["baseline"][t] for t in task_ids)
-    for arm in ("caveman", "ponytail"):
+    # Derived, not a literal pair: a fourth arm added to load_arms() would
+    # otherwise be measured, written to the JSON, and missing from this table.
+    for arm in [a for a in arms if a != "baseline"]:
         arm_total = sum(med_loc[arm][t] for t in task_ids)
         pct = (1 - arm_total / base_total) * 100 if base_total else 0
         sign = "less" if pct >= 0 else "more"
         print(f"  {arm:10s}: {arm_total} LOC  ({abs(pct):.0f}% {sign} than baseline)")
 
-    out = Path(__file__).parent / "benchmark-local-results.json"
-    out.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(f"\nFull responses -> {out}")
+    print(f"\nFull responses -> {results_path}")
 
 
 def main():
