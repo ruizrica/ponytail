@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 // Every ponytail command the pi extension registers must also ship as a
-// file-based command for the hosts that need one: Claude Code (commands/*.toml,
-// which Gemini CLI reuses) and OpenCode (.opencode/command/*.md). /ponytail-help
-// was advertised in the README and the help card but missing both files; this
+// file-based command for the hosts that need one: the TOML templates in
+// commands/ (Gemini CLI auto-discovers these, see docs/agent-portability.md)
+// and the markdown templates in .opencode/command/. /ponytail-help was
+// advertised in the README and the help card but missing both files; this
 // guards that drift -- a registered command with no adapter file fails here.
+//
+// OPEN QUESTION for the maintainer: commands/*.toml uses the `{{args}}`
+// placeholder while .opencode/command/*.md uses `$ARGUMENTS`. One file cannot
+// satisfy two hosts' substitution syntax, and this repo's own docs attribute
+// the TOML set to Gemini while .claude-plugin/plugin.json declares only hooks --
+// so it is unresolved whether Claude Code gets /ponytail-* from commands/ (it
+// ships no .md commands) or from skills/. Not guessed at here; recorded.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -101,5 +109,40 @@ test('every OpenCode command file parses into a usable command', () => {
       typeof parsed.template === 'string' && parsed.template.trim().length > 20,
       `${file} has no usable prompt body`,
     );
+  }
+});
+
+
+// A level-switching command that carries no argument placeholder silently
+// ignores its argument: `/ponytail lite` would paste the literal template text
+// and the level would never reach the model. Each host's template uses its own
+// syntax, so pin the syntax per directory rather than pretending one is right.
+test('the level-switching command in each host directory takes an argument', () => {
+  const cases = [
+    ['commands/ponytail.toml', /\{\{\s*args\s*\}\}/, '{{args}}'],
+    ['.opencode/command/ponytail.md', /\$ARGUMENTS/, '$ARGUMENTS'],
+  ];
+  for (const [rel, pattern, label] of cases) {
+    const text = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(
+      text,
+      pattern,
+      `${rel} must pass the requested level through as ${label} or /ponytail <level> is a no-op`,
+    );
+  }
+});
+
+test('the other command templates take no arguments and carry no placeholder', () => {
+  // Guards the inverse: a stray placeholder in a command that takes no
+  // arguments would either paste literal text or swallow the user's message.
+  const levelCommands = new Set(['commands/ponytail.toml', '.opencode/command/ponytail.md']);
+  const files = [
+    ...fs.readdirSync(path.join(root, 'commands')).map((f) => `commands/${f}`),
+    ...fs.readdirSync(path.join(root, '.opencode', 'command')).map((f) => `.opencode/command/${f}`),
+  ];
+  for (const rel of files) {
+    if (levelCommands.has(rel)) continue;
+    const text = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.doesNotMatch(text, /\{\{\s*args\s*\}\}|\$ARGUMENTS/, `${rel} takes no argument but carries a placeholder`);
   }
 });
