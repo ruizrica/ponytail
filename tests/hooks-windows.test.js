@@ -85,6 +85,26 @@ test('every hook command points at a script that ships in hooks/', () => {
   }
 });
 
+// The test above checks one manifest (HOOKS_JSON). The other three hook maps
+// were never validated, so a hook could point at a script that does not exist
+// and the whole suite stayed green — the host then fails on every session start.
+// Verified by renaming a script in copilot-hooks.json: 192 tests passed.
+// Shape-agnostic on purpose (the manifests differ: command / bash+powershell /
+// nested hooks[]), so this matches the referenced path in the raw text.
+test('every hook manifest references only scripts that ship in hooks/', () => {
+  const dir = path.join(root, 'hooks');
+  const manifests = fs.readdirSync(dir).filter((f) => f.endsWith('-hooks.json')).sort();
+  assert.ok(manifests.length >= 4, `expected the four hook manifests, found ${manifests.length}`);
+  for (const file of manifests) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    const refs = [...text.matchAll(/hooks[\\/]([\w.-]+\.(?:js|mjs|cjs|ps1|sh))/g)].map((m) => m[1]);
+    assert.ok(refs.length > 0, `${file} references no hook script — the manifest shape changed`);
+    for (const ref of new Set(refs)) {
+      assert.ok(fs.existsSync(path.join(dir, ref)), `${file} references a missing script: hooks/${ref}`);
+    }
+  }
+});
+
 // Issue #443: on Windows the UserPromptSubmit hook runs inside a PowerShell
 // `if {}` wrapper that can swallow the piped prompt JSON, so stdin 'end' never
 // fires. The hook must never wait on stdin forever — that freezes the whole
