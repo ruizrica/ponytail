@@ -135,6 +135,30 @@ def selftest(key):
     print(f"\njudge selftest: {'valid' if ok else 'NOT TRUSTWORTHY'}")
     return 0 if ok else 1
 
+def summarize_by_arm(scored):
+    """One row per arm that was JUDGED, not a hardcoded roster.
+
+    run.py takes --arms, so the arm set is whatever the operator ran. Iterating a
+    fixed list here dropped any other arm from the printed table while still
+    writing its scores to judge.json — the same silent-omission defect fixed in
+    complete.py. Kept pure so it can be checked without an API key.
+    """
+    by_arm = defaultdict(list)
+    for r in scored:
+        if isinstance(r["over_engineering"], int):
+            by_arm[r["arm"]].append(r["over_engineering"])
+    rows = []
+    for arm in sorted({r["arm"] for r in scored}):
+        v = by_arm.get(arm, [])
+        rows.append({
+            "arm": arm,
+            "n": len(v),
+            "mean": (sum(v) / len(v)) if v else None,
+            "max": max(v) if v else None,
+        })
+    return rows
+
+
 def run(run_dir, key):
     run_dir = Path(run_dir)
     if not run_dir.exists(): run_dir = RUNS_DIR / run_dir.name
@@ -152,14 +176,16 @@ def run(run_dir, key):
         if i % 25 == 0 or i == len(cells): print(f"  [{i}/{len(cells)}]", flush=True)
         (run_dir / "judge.json").write_text(json.dumps({"judge": JUDGE_MODEL, "rubric": RUBRIC, "scores": scored}, indent=2), encoding="utf-8")
     # aggregate
-    by_arm = defaultdict(list)
-    for r in scored:
-        if isinstance(r["over_engineering"], int): by_arm[r["arm"]].append(r["over_engineering"])
     print(f"\n=== over-engineering by arm (judge: {JUDGE_MODEL}, 0=minimal .. 3=over-built) ===")
     print(f"  {'arm':16} {'n':>4} {'mean':>6} {'max':>4}")
-    for arm in ["baseline", "caveman", "ponytail", "yagni", "yagni-oneliner"]:
-        v = by_arm.get(arm, [])
-        if v: print(f"  {arm:16} {len(v):>4} {sum(v)/len(v):>6.2f} {max(v):>4}")
+    for row in summarize_by_arm(scored):
+        if row["n"]:
+            print(f"  {row['arm']:16} {row['n']:>4} {row['mean']:>6.2f} {row['max']:>4}")
+        else:
+            # Printed, not skipped: a missing row looks like an arm that had
+            # nothing to say, when it really means every judgment for it came
+            # back unparseable and contributed nothing to the comparison.
+            print(f"  {row['arm']:16} {0:>4} {'-':>6} {'-':>4}   (no parseable score)")
     worst = sorted([r for r in scored if isinstance(r["over_engineering"], int) and r["over_engineering"] >= 2],
                    key=lambda r: -r["over_engineering"])
     print(f"\n=== flagged over-engineered (score >= 2): {len(worst)} cells ===")
