@@ -68,7 +68,12 @@ if (shared && process.env.GITHUB_REF_TYPE === 'tag') {
   // whole check was skipped for it — shipping exactly the #260 failure (stale
   // version files, tag ahead) with the guard silent. No version at all is a
   // release-process error, so say so instead of passing quietly.
-  const tagVersion = (tag.replace(/^v/, '').match(/^\d+\.\d+\.\d+/) || [])[0];
+  // Anchored at the end of the numeric core: a bare prefix match let v4.10.0.1
+  // and v4.10.0extra pass as if they were the release version, which is the
+  // "tag ahead of the manifests" case this whole branch exists to catch. A
+  // semver suffix must be introduced by '-' (prerelease) or '+' (build), and
+  // v4.10.0-rc.1 still compares as 4.10.0.
+  const tagVersion = (tag.replace(/^v/, '').match(/^\d+\.\d+\.\d+(?=$|[-+])/) || [])[0];
   if (!tagVersion) {
     console.error(`release tag ${JSON.stringify(tag)} carries no X.Y.Z version to check against ${shared}; tag the release as vX.Y.Z`);
     failed = true;

@@ -41,6 +41,22 @@ test('checks prerelease tags against their numeric core', () => {
   assert.match(stale.stderr, /does not match version/);
 });
 
+test('rejects a tag that only starts with the version', () => {
+  // A bare prefix match let these through as if they were the release version:
+  // the numeric core must END at the version, with only a semver suffix allowed
+  // after it. Otherwise a stray v4.10.0.1 tag ships with the guard silent, which
+  // is the "tag ahead of the manifests" case this check exists to catch.
+  for (const tag of [`v${pinned}.1`, `v${pinned}extra`, `v${pinned} `]) {
+    const result = run({ GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: tag });
+    assert.notEqual(result.status, 0, `tag ${JSON.stringify(tag)} must not pass as ${pinned}`);
+  }
+});
+
+test('accepts a build-metadata suffix on the release tag', () => {
+  const result = run({ GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: `v${pinned}+build.5` });
+  assert.equal(result.status, 0, 'semver build metadata is a real suffix, not a stale tag');
+});
+
 test('fails loudly when a release tag carries no version', () => {
   const result = run({ GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: 'release-latest' });
   assert.equal(result.status, 1);
